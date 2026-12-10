@@ -47,7 +47,7 @@ def text_to_embeddings(text: str):
     return response.data[0].embedding
 
 @app.post("/upload")
-async def upload(file: UploadFile = File(...)):
+def upload(file: UploadFile = File(...)):
     file_path = os.path.join(UPLOAD_DIR, file.filename)
     context = file.file.read()
     with open(file_path, "wb") as f:
@@ -65,33 +65,33 @@ async def upload(file: UploadFile = File(...)):
             embeddings=[embeddings]
         )
 
-        return {"message": f"File '{file.filename}' uploaded and processed successfully."}
-
-    
-    class QuestionRequest(BaseModel):
-        question: str
+    return {"message": f"File '{file.filename}' uploaded and processed successfully."}
 
 
-    @app.post("/ask")
-    def ask_question(request: QuestionRequest):
-        question = request.question
-        question_embedding = text_to_embeddings(question)
+class QuestionRequest(BaseModel):
+    question: str
 
-        results = collection.query(
-            query_embeddings=[question_embedding],
-            n_results=3
-        )
 
-        context = " ".join([doc for doc in results['documents'][0]])
+@app.post("/ask")
+def ask_question(request: QuestionRequest):
+    question = request.question
+    question_embedding = text_to_embeddings(question)
+    print(f"Embedding: {question_embedding}")
+    results = collection.query(
+        query_embeddings=[question_embedding],
+        n_results=3
+    )
+    print(f"Results: {results}")
+    context = " ".join([doc for doc in results['documents'][0]])
+    print(f"Context: {context}")
+    response = client.completions.create(
+        model="ollama/llama3.2",
+        prompt=f"Answer the following question based on the context provided:\n\nContext: {context}\n\nQuestion: {question}\n\nAnswer:",
+        max_tokens=200
+    )
 
-        response = client.completions.create(
-            model="ollama/llama3.2",
-            prompt=f"Answer the following question based on the context provided:\n\nContext: {context}\n\nQuestion: {question}\n\nAnswer:",
-            max_tokens=200
-        )
-
-        answer = response.choices[0].text.strip()
-        return {
-            "question": question,
-            "answer": answer
-            }
+    answer = response.choices[0].text.strip()
+    return {
+        "question": question,
+        "answer": answer
+    }
